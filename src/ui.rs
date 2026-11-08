@@ -550,7 +550,11 @@ mod tests {
         // so a single pass can miss text that is genuinely on screen.
         let mut out = Vec::new();
         for _ in 0..2 {
-            let full = ctx.run_ui(egui::RawInput::default(), &mut render);
+            let mut full = ctx.run_ui(egui::RawInput::default(), &mut render);
+            // egui 0.36 asserts (in debug) that a dropped `TexturesDelta` was
+            // handed to a renderer; there is none here, so drop the font atlas
+            // upload on purpose.
+            full.textures_delta.clear();
             out.clear();
             for clipped in &full.shapes {
                 collect(&clipped.shape, &mut out);

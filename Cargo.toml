@@ -1,6 +1,6 @@
 [package]
 name = "bevy_symbios_texture"
-version = "0.13.1"
+version = "0.14.0"
 edition = "2024"
 authors = ["Janus"]
 description = "Algorithmic texture generator for Bevy."
@@ -24,8 +24,19 @@ egui = ["dep:bevy_egui"]
 
 [dependencies]
 symbios-texture = "0.8"
-bevy = "0.19"
-bevy_egui = { version = "0.41", optional = true }
+# Only the Bevy parts this crate touches (symbios-overlands #1576). Cargo
+# features are additive, so one library asking for bevy's `default` hands every
+# consumer the whole engine back; a dependent app gets what it asks for.
+bevy = { version = "0.20", default-features = false, features = [
+    "bevy_asset",
+    "bevy_log",
+    "bevy_render",
+    "bevy_pbr",
+    "bevy_mesh",
+    "bevy_image",
+] }
+# The editors draw widgets only: rendering, fonts and clipboard are the host's.
+bevy_egui = { version = "0.43.1", default-features = false, optional = true }
 noise = "0.9"
 # Default features off: nothing here asks for OS entropy. `rand::Rng` is the
 # bound the genetics impls take, and the tests and the viewer example seed a
@@ -39,7 +50,9 @@ symbios-genetics = "0.2"
 [dev-dependencies]
 serde_json = "1.0"
 criterion = "0.8"
-bevy_egui = "0.41"
+# The examples open a window and draw, so they ask for everything.
+bevy = "0.20"
+bevy_egui = "0.43.1"
 
 [[example]]
 name = "texture_viewer"
