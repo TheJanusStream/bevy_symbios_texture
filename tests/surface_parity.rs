@@ -387,32 +387,38 @@ parity_case!(
 );
 
 // Captured from the pre-port implementations (this commit, 64×64).
-const GOLDEN_ROCK_DEFAULT: u64 = 0x5305_c95c_840b_981f;
-const GOLDEN_ROCK_VARIED: u64 = 0x7df4_7bb0_3f32_dad0;
-const GOLDEN_STUCCO_DEFAULT: u64 = 0xbf2a_3e3f_927e_ccfd;
-const GOLDEN_STUCCO_VARIED: u64 = 0xfe3d_6385_d1b8_bcd6;
-const GOLDEN_CONCRETE_DEFAULT: u64 = 0x0bc3_50b4_b305_85d9;
-const GOLDEN_CONCRETE_VARIED: u64 = 0x3a6c_e43c_ec5f_72a3;
-const GOLDEN_GROUND_DEFAULT: u64 = 0x277f_ed4b_5ff6_dfed;
-const GOLDEN_GROUND_VARIED: u64 = 0xe344_864b_bae8_b317;
+//
+// Re-blessed for `symbios-texture` 0.8.2, all but the chain link, the iron
+// grille and the window. It draws eighteen kinds anew, and octaves too fine for
+// the picture are left out, which at 64 texels moves the encaustic, metal,
+// corrugated and cobblestone rows too. How the redrawn kinds are held to their
+// old colour and size is tested there, over settings that are really used.
+const GOLDEN_ROCK_DEFAULT: u64 = 0x48a3_8cb1_1f41_a49f;
+const GOLDEN_ROCK_VARIED: u64 = 0x1311_090f_4a56_b74b;
+const GOLDEN_STUCCO_DEFAULT: u64 = 0x6290_f737_ef6f_879e;
+const GOLDEN_STUCCO_VARIED: u64 = 0x02df_321f_6c37_3d7d;
+const GOLDEN_CONCRETE_DEFAULT: u64 = 0x51c4_084e_f755_2aea;
+const GOLDEN_CONCRETE_VARIED: u64 = 0xf475_da3f_1379_5c00;
+const GOLDEN_GROUND_DEFAULT: u64 = 0xa321_db4a_00a3_e2db;
+const GOLDEN_GROUND_VARIED: u64 = 0xee9f_8db1_4a42_23f3;
 // Re-captured for the 0.6.0 warp_octaves change — see the bark note below.
-const GOLDEN_MARBLE_DEFAULT: u64 = 0x9586_ebd0_46a9_d68a;
-const GOLDEN_MARBLE_VARIED: u64 = 0xc401_f50f_b8e0_05ec;
-const GOLDEN_ASPHALT_DEFAULT: u64 = 0xc7b3_3ae6_5e1d_bb6e;
-const GOLDEN_ASPHALT_VARIED: u64 = 0x8fba_66ad_f373_942f;
+const GOLDEN_MARBLE_DEFAULT: u64 = 0xfc26_fad0_43da_216f;
+const GOLDEN_MARBLE_VARIED: u64 = 0xbe82_345a_2d99_4fad;
+const GOLDEN_ASPHALT_DEFAULT: u64 = 0x8fd1_318a_1e12_8b6a;
+const GOLDEN_ASPHALT_VARIED: u64 = 0x7cf9_b874_99e4_f89f;
 const GOLDEN_METAL_DEFAULT: u64 = 0xae99_2134_2632_3ede;
-const GOLDEN_METAL_VARIED: u64 = 0xd7b1_5559_aaa5_e5c5;
-const GOLDEN_CORRUGATED_DEFAULT: u64 = 0xeb4b_7dd3_71b8_1b62;
-const GOLDEN_CORRUGATED_VARIED: u64 = 0x1b86_4605_53c1_6d2e;
-const GOLDEN_THATCH_DEFAULT: u64 = 0x4a44_44c6_e8e1_9029;
-const GOLDEN_THATCH_VARIED: u64 = 0xa17f_cdd2_97e5_8d8c;
-const GOLDEN_SHINGLE_DEFAULT: u64 = 0xb08d_44d7_0fc6_0f7b;
-const GOLDEN_SHINGLE_VARIED: u64 = 0x7579_1303_36c3_7c6e;
-const GOLDEN_WAINSCOTING_DEFAULT: u64 = 0xdb94_4dce_df5e_88d8;
-const GOLDEN_WAINSCOTING_VARIED: u64 = 0xce1c_1f7b_58a0_e510;
-const GOLDEN_ENCAUSTIC_DEFAULT: u64 = 0x0d09_564f_4dfd_0155;
-const GOLDEN_ENCAUSTIC_VARIED: u64 = 0x03ae_8793_a709_1791;
-const GOLDEN_PAVERS_DEFAULT: u64 = 0xa63b_6090_7b5e_f446;
+const GOLDEN_METAL_VARIED: u64 = 0xceb4_b27f_daf7_295d;
+const GOLDEN_CORRUGATED_DEFAULT: u64 = 0xfe61_e448_8d22_a997;
+const GOLDEN_CORRUGATED_VARIED: u64 = 0x71a5_0167_e438_dab3;
+const GOLDEN_THATCH_DEFAULT: u64 = 0x977e_48d4_f0e2_12f4;
+const GOLDEN_THATCH_VARIED: u64 = 0x9760_a6b3_7653_ee7a;
+const GOLDEN_SHINGLE_DEFAULT: u64 = 0xbdd6_f54e_4851_e5e2;
+const GOLDEN_SHINGLE_VARIED: u64 = 0x96ef_48a5_9b99_c135;
+const GOLDEN_WAINSCOTING_DEFAULT: u64 = 0xb4e5_fa0d_b1aa_1091;
+const GOLDEN_WAINSCOTING_VARIED: u64 = 0x0ebf_594e_8dac_559d;
+const GOLDEN_ENCAUSTIC_DEFAULT: u64 = 0x87dc_60d1_e642_0201;
+const GOLDEN_ENCAUSTIC_VARIED: u64 = 0x29ac_8c16_45bc_0c2e;
+const GOLDEN_PAVERS_DEFAULT: u64 = 0x7469_0a4d_e73a_c2b3;
 // Re-blessed for `symbios-texture` 0.7.0.  The varied case is the only
 // `Hexagonal` row here, and 0.6.0 fixed two things about that layout: the U
 // seam did not tile (its #13 — a flat-top lattice needs an even column count)
@@ -420,11 +426,11 @@ const GOLDEN_PAVERS_DEFAULT: u64 = 0xa63b_6090_7b5e_f446;
 // a hexagon that strictly contained its own Voronoi cell and no pixel was ever
 // grout (its #17).  `PaversLayout::Square` is untouched, hence the default
 // holding.
-const GOLDEN_PAVERS_VARIED: u64 = 0x0101_c664_d376_0696;
-const GOLDEN_ASHLAR_DEFAULT: u64 = 0x05fa_5166_f4bd_cf6c;
-const GOLDEN_ASHLAR_VARIED: u64 = 0xb70c_f3b9_bf55_c6bf;
-const GOLDEN_COBBLESTONE_DEFAULT: u64 = 0x6666_008f_1d37_58e5;
-const GOLDEN_COBBLESTONE_VARIED: u64 = 0xede8_e451_cbc8_2c5c;
+const GOLDEN_PAVERS_VARIED: u64 = 0x454a_94bd_573f_3d27;
+const GOLDEN_ASHLAR_DEFAULT: u64 = 0xba44_5633_2d12_64d6;
+const GOLDEN_ASHLAR_VARIED: u64 = 0x8d0b_ad58_0e16_263a;
+const GOLDEN_COBBLESTONE_DEFAULT: u64 = 0xa409_4233_28a1_4b02;
+const GOLDEN_COBBLESTONE_VARIED: u64 = 0xeb83_5139_2743_f9fc;
 // Re-blessed for `symbios-texture` 0.4.3, which wrapped the brick column
 // index so a brick straddling the U seam is one colour rather than two. Its
 // changelog called the move out and said downstream goldens needed
@@ -433,25 +439,25 @@ const GOLDEN_COBBLESTONE_VARIED: u64 = 0xede8_e451_cbc8_2c5c;
 // 0.11 work. Both configs stagger their courses (`BrickConfig::default` has a
 // non-zero `row_offset`, and the varied case sets 0.333), which is exactly the
 // case the fix moves.
-const GOLDEN_BRICK_DEFAULT: u64 = 0x92ec_9e8c_cc1f_1a4e;
+const GOLDEN_BRICK_DEFAULT: u64 = 0x4862_5b55_4672_dff2;
 // Re-blessed again for `symbios-texture` 0.7.0: `BrickGenerator::new` now snaps
 // `row_offset` to a whole fraction of the scale exactly as the genotype fixup
 // already did (its #14), so the varied case's 0.333 at scale 4 becomes 0.25.
 // The default's `row_offset` is already snapped, which is why it holds.
-const GOLDEN_BRICK_VARIED: u64 = 0x5dd4_30c4_7b79_4145;
+const GOLDEN_BRICK_VARIED: u64 = 0x0ce4_62b6_30db_b53c;
 // Bark and marble were re-captured after the intentional visual change in
 // 0.6.0: warp layers now run `warp_octaves` (default 3) instead of the full
 // base `octaves` count (accepted drift, issue #78).
-const GOLDEN_BARK_DEFAULT: u64 = 0x8433_25c5_18fe_7eb3;
-const GOLDEN_BARK_VARIED: u64 = 0x8e3c_0a26_cc91_3674;
+const GOLDEN_BARK_DEFAULT: u64 = 0xeb71_0914_8a56_cf7f;
+const GOLDEN_BARK_VARIED: u64 = 0xb040_4b50_bf8f_9223;
 // Re-blessed for `symbios-texture` 0.8.0, whose Plank grain runs along its
 // boards instead of across them (its #23): the grain FBM's two frequencies
 // swapped and the warp moved onto V, sampled on a circle in U.  An intended
 // visual change; every other row here held across the same release, which
 // also collapsed the generators' private `cell_hash` copies into one.
 // (0.7.0 had re-blessed both rows for the rounded joint byte, its #18.)
-const GOLDEN_PLANK_DEFAULT: u64 = 0x4c10_daed_6f19_af62;
-const GOLDEN_PLANK_VARIED: u64 = 0x4f5a_e188_a6dd_88d6;
+const GOLDEN_PLANK_DEFAULT: u64 = 0x1fb7_d8ed_9824_121c;
+const GOLDEN_PLANK_VARIED: u64 = 0x2deb_af95_7e82_a008;
 
 // Captured on `symbios-texture` 0.6.0 for the four alpha-card generators, and
 // unmoved by the 0.7.0 port that put them on the shared surface driver.
@@ -459,7 +465,7 @@ const GOLDEN_CHAIN_LINK_DEFAULT: u64 = 0xcf38_9fce_4b5f_f9ad;
 const GOLDEN_CHAIN_LINK_VARIED: u64 = 0x6450_202a_9380_34c4;
 const GOLDEN_IRON_GRILLE_DEFAULT: u64 = 0x13ae_3556_6bcd_8e76;
 const GOLDEN_IRON_GRILLE_VARIED: u64 = 0x108f_6a8e_b810_dd81;
-const GOLDEN_STAINED_GLASS_DEFAULT: u64 = 0xe82d_df95_1c46_e6fa;
+const GOLDEN_STAINED_GLASS_DEFAULT: u64 = 0x80df_7002_1480_c597;
 const GOLDEN_STAINED_GLASS_VARIED: u64 = 0xdf93_dfd1_7b18_9623;
 const GOLDEN_WINDOW_DEFAULT: u64 = 0x0cdb_aaa8_9459_b670;
 const GOLDEN_WINDOW_VARIED: u64 = 0xbb27_9539_7751_c6ba;

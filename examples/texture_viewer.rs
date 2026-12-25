@@ -478,6 +478,7 @@ fn apply_preview_textures(
     if needs_update && let Some(mut mat) = materials.get_mut(handle) {
         mat.base_color_texture = Some(albedo.clone());
         mat.normal_map_texture = Some(normal.clone());
+        mat.flip_normal_map_y = true;
         mat.base_color = Color::WHITE;
         mat.emissive_texture = emissive.cloned();
         mat.emissive = if emissive.is_some() {

@@ -203,6 +203,8 @@ prior entry.  `manifest_version` is mixed into every `FileStore` on-disk
 key, so bumping it rotates the persisted cache without deleting the
 directory — use it when generator internals change without a config-field
 change.
+A release of this crate that draws a kind differently raises the store's own
+format version, which does the same.
 
 The library ships two built-in stores — `MemoryStore` (bounded, FIFO
 eviction, default) and `FileStore` (binary blobs on disk) — and exposes the
@@ -1200,6 +1202,29 @@ let config = FurConfig {
     normal_strength: 3.0,
 };
 ```
+
+#### Foliage, panel, facade (unlisted)
+
+Three kinds have no `TextureConfig` variant, so that an application which
+writes the names of the variants into what it saves does not lock its older
+builds out of it: a surface grown over with leaves (a hedge, ivy, a creeper,
+in autumn too), sheet metal in panels (a hull, enamel, a container, a wall of
+machines, with hazard stripes if wanted), and a house front with lit windows in
+a glow map, for buildings far away. They come as one value:
+
+```rust,ignore
+use bevy_symbios_texture::{foliage::FoliageConfig, unlisted::Unlisted};
+
+let ivy = Unlisted::Foliage(FoliageConfig::ivy());
+let cache_key = Some(TextureCacheKey::unlisted(&ivy, 512, 512));
+commands.spawn((
+    PendingTexture::unlisted(ivy, 512, 512),
+    PatchMaterialTextures { target: material.clone(), cache_key },
+));
+```
+
+`ui::unlisted_config_editor` draws their controls. The fields and their ranges
+are in `symbios_texture::for_each_unlisted_texture_field!`.
 
 #### Weathering (shared)
 

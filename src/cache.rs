@@ -74,6 +74,19 @@ pub struct TextureCacheKey {
     pub height: u32,
 }
 
+impl TextureCacheKey {
+    /// The key of a config of one of the kinds without a
+    /// [`TextureConfig`](crate::material::TextureConfig) variant.
+    pub fn unlisted(config: &symbios_texture::unlisted::Unlisted, width: u32, height: u32) -> Self {
+        Self {
+            kind: config.label(),
+            fingerprint: config.fingerprint(),
+            width,
+            height,
+        }
+    }
+}
+
 /// Trait implemented by texture cache backends.
 ///
 /// Implementations must be `Send + Sync` — Bevy's resource lookup hands
@@ -344,7 +357,11 @@ impl TextureCacheStore for MemoryStore {
 /// emissive:     emissive_len bytes
 /// ```
 const FILE_MAGIC: &[u8; 4] = b"BSTX";
-const FILE_FORMAT_VERSION: u32 = 3;
+/// Raised with every change to this layout, and with every release whose
+/// generators draw something else for the same config: a blob of older
+/// pictures must not come back.  4: the redrawn textures of symbios-texture
+/// 0.8.2.
+const FILE_FORMAT_VERSION: u32 = 4;
 
 /// Disk-backed cache.  Each entry is a single binary blob in `dir`.
 ///

@@ -345,6 +345,19 @@ macro_rules! define_pending_constructors {
 }
 
 symbios_texture::for_each_generator!(define_pending_constructors);
+symbios_texture::for_each_unlisted_generator!(define_pending_constructors);
+
+impl PendingTexture {
+    /// Spawn the generation task of whichever [`Unlisted`] kind `config` is,
+    /// at `width × height` texels: the way to them for an application that
+    /// carries them as one value.
+    ///
+    /// [`Unlisted`]: symbios_texture::unlisted::Unlisted
+    pub fn unlisted(config: symbios_texture::unlisted::Unlisted, width: u32, height: u32) -> Self {
+        let is_card = config.is_card();
+        spawn_task(move || config.generate(width, height), is_card)
+    }
+}
 
 /// Added to the entity by [`poll_texture_tasks`] when generation is complete.
 #[derive(Component)]
@@ -434,5 +447,24 @@ mod tests {
         let map = received.expect("8x8 generation must succeed");
         assert_eq!(map.width, 8);
         assert_eq!(map.height, 8);
+    }
+
+    /// The kinds without a `TextureConfig` variant come through the pool like
+    /// the others, with their mip chain and as what they are, surfaces.
+    #[test]
+    fn unlisted_kinds_are_baked_with_their_mips() {
+        for kind in symbios_texture::unlisted::Unlisted::all_defaults() {
+            let name = kind.label();
+            let pending = PendingTexture::unlisted(kind, 16, 16);
+            assert!(!pending.is_card(), "{name}");
+            let map = pending
+                .rx
+                .lock()
+                .expect("no other holder")
+                .recv_timeout(std::time::Duration::from_secs(60))
+                .expect("the pool answers")
+                .expect("16x16 is a valid size");
+            assert!(map.albedo.len() > 16 * 16 * 4, "{name} has no mips");
+        }
     }
 }

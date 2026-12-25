@@ -33,18 +33,6 @@ pub struct GeneratedHandles {
     pub emissive: Option<Handle<Image>>,
 }
 
-/// Controls how the upload-time mipmap fallback averages pixels for different
-/// texture types.  Mirrors the core's per-channel averaging modes.
-#[derive(Clone, Copy)]
-enum MipmapMode {
-    /// Albedo: decode from sRGB, average in linear light, re-encode to sRGB.
-    Srgb,
-    /// Normal map: decode XYZ to [-1, 1], average, renormalize, re-encode.
-    Normal,
-    /// ORM / linear maps: average directly in u8 space (already linear).
-    Linear,
-}
-
 /// Upload a [`TextureMap`] into [`Assets<Image>`] with repeat-wrapping samplers.
 ///
 /// Takes `map` by value to move the pixel buffers directly into the `Image`
@@ -70,6 +58,9 @@ pub fn map_to_images_with_usages(
     usages: RenderAssetUsages,
     images: &mut Assets<Image>,
 ) -> GeneratedHandles {
+    // A chain made on the worker is kept; a base-only map (synchronous
+    // callers, FileStore loads) gets the same one here.
+    let map = map.with_mips();
     GeneratedHandles {
         albedo: images.add(make_image(
             map.albedo,
@@ -78,7 +69,6 @@ pub fn map_to_images_with_usages(
             map.mip_level_count,
             TextureFormat::Rgba8UnormSrgb,
             ImageAddressMode::Repeat,
-            MipmapMode::Srgb,
             usages,
         )),
         normal: images.add(make_image(
@@ -88,7 +78,6 @@ pub fn map_to_images_with_usages(
             map.mip_level_count,
             TextureFormat::Rgba8Unorm,
             ImageAddressMode::Repeat,
-            MipmapMode::Normal,
             usages,
         )),
         roughness: images.add(make_image(
@@ -98,7 +87,6 @@ pub fn map_to_images_with_usages(
             map.mip_level_count,
             TextureFormat::Rgba8Unorm,
             ImageAddressMode::Repeat,
-            MipmapMode::Linear,
             usages,
         )),
         emissive: map.emissive.map(|data| {
@@ -109,7 +97,6 @@ pub fn map_to_images_with_usages(
                 map.mip_level_count,
                 TextureFormat::Rgba8UnormSrgb,
                 ImageAddressMode::Repeat,
-                MipmapMode::Srgb,
                 usages,
             ))
         }),
@@ -138,6 +125,9 @@ pub fn map_to_images_card_with_usages(
     usages: RenderAssetUsages,
     images: &mut Assets<Image>,
 ) -> GeneratedHandles {
+    // A chain made on the worker is kept; a base-only map (synchronous
+    // callers, FileStore loads) gets the same one here.
+    let map = map.with_mips();
     GeneratedHandles {
         albedo: images.add(make_image(
             map.albedo,
@@ -146,7 +136,6 @@ pub fn map_to_images_card_with_usages(
             map.mip_level_count,
             TextureFormat::Rgba8UnormSrgb,
             ImageAddressMode::ClampToEdge,
-            MipmapMode::Srgb,
             usages,
         )),
         normal: images.add(make_image(
@@ -156,7 +145,6 @@ pub fn map_to_images_card_with_usages(
             map.mip_level_count,
             TextureFormat::Rgba8Unorm,
             ImageAddressMode::ClampToEdge,
-            MipmapMode::Normal,
             usages,
         )),
         roughness: images.add(make_image(
@@ -166,7 +154,6 @@ pub fn map_to_images_card_with_usages(
             map.mip_level_count,
             TextureFormat::Rgba8Unorm,
             ImageAddressMode::ClampToEdge,
-            MipmapMode::Linear,
             usages,
         )),
         emissive: map.emissive.map(|data| {
@@ -177,7 +164,6 @@ pub fn map_to_images_card_with_usages(
                 map.mip_level_count,
                 TextureFormat::Rgba8UnormSrgb,
                 ImageAddressMode::ClampToEdge,
-                MipmapMode::Srgb,
                 usages,
             ))
         }),
@@ -192,18 +178,8 @@ fn make_image(
     mip_level_count: u32,
     format: TextureFormat,
     address_mode: ImageAddressMode,
-    mipmap_mode: MipmapMode,
     usages: RenderAssetUsages,
 ) -> Image {
-    // Accept a chain precomputed on the worker ([`TextureMap::with_mips`]) or
-    // compute one here for base-only buffers (synchronous callers, FileStore
-    // loads).  Either way the buffer handed to the Image carries every level.
-    let (mip_data, mip_level_count) = if mip_level_count > 1 {
-        (data, mip_level_count)
-    } else {
-        generate_mipmaps(data, width, height, mipmap_mode)
-    };
-
     let mut image = Image::new_uninit(
         Extent3d {
             width,
@@ -215,7 +191,7 @@ fn make_image(
         usages,
     );
     image.texture_descriptor.mip_level_count = mip_level_count;
-    image.data = Some(mip_data);
+    image.data = Some(data);
     image.sampler = ImageSampler::Descriptor(ImageSamplerDescriptor {
         address_mode_u: address_mode,
         address_mode_v: address_mode,
@@ -227,172 +203,6 @@ fn make_image(
         ..Default::default()
     });
     image
-}
-
-// --- upload-time mipmap fallback --------------------------------------------
-//
-// Mirrors `symbios_texture::generator`'s box-filter chain so a base-only
-// `TextureMap` (synchronous callers, FileStore loads) gets a full mip chain at
-// upload time.  Worker-precomputed chains skip this path entirely.
-
-use std::sync::OnceLock;
-
-use rayon::prelude::*;
-
-fn srgb_to_linear(v: u8) -> f32 {
-    static LUT: OnceLock<[f32; 256]> = OnceLock::new();
-    LUT.get_or_init(|| {
-        std::array::from_fn(|i| {
-            let c = i as f32 / 255.0;
-            if c <= 0.04045 {
-                c / 12.92
-            } else {
-                ((c + 0.055) / 1.055).powf(2.4)
-            }
-        })
-    })[v as usize]
-}
-
-#[inline]
-fn linear_to_srgb(linear: f32) -> u8 {
-    const N: usize = 4096;
-    static LUT: OnceLock<[u8; N]> = OnceLock::new();
-    let lut = LUT.get_or_init(|| {
-        std::array::from_fn(|i| {
-            let c = i as f32 / (N - 1) as f32;
-            let encoded = if c <= 0.003_130_8 {
-                c * 12.92
-            } else {
-                1.055 * c.powf(1.0 / 2.4) - 0.055
-            };
-            (encoded * 255.0).round() as u8
-        })
-    });
-    lut[(linear.clamp(0.0, 1.0) * (N - 1) as f32).round() as usize]
-}
-
-fn average_block(pixels: &[[u8; 4]], mode: MipmapMode) -> [u8; 4] {
-    let n = pixels.len() as f32;
-    match mode {
-        MipmapMode::Linear => {
-            let mut rgba = [0u32; 4];
-            for p in pixels {
-                for i in 0..4 {
-                    rgba[i] += p[i] as u32;
-                }
-            }
-            let count = pixels.len() as u32;
-            [
-                (rgba[0] / count) as u8,
-                (rgba[1] / count) as u8,
-                (rgba[2] / count) as u8,
-                (rgba[3] / count) as u8,
-            ]
-        }
-        MipmapMode::Srgb => {
-            let mut r = 0.0f32;
-            let mut g = 0.0f32;
-            let mut b = 0.0f32;
-            let mut a = 0u32;
-            for p in pixels {
-                r += srgb_to_linear(p[0]);
-                g += srgb_to_linear(p[1]);
-                b += srgb_to_linear(p[2]);
-                a += p[3] as u32;
-            }
-            [
-                linear_to_srgb(r / n),
-                linear_to_srgb(g / n),
-                linear_to_srgb(b / n),
-                (a / pixels.len() as u32) as u8,
-            ]
-        }
-        MipmapMode::Normal => {
-            let mut nx = 0.0f32;
-            let mut ny = 0.0f32;
-            let mut nz = 0.0f32;
-            for p in pixels {
-                nx += p[0] as f32 / 127.5 - 1.0;
-                ny += p[1] as f32 / 127.5 - 1.0;
-                nz += p[2] as f32 / 127.5 - 1.0;
-            }
-            nx /= n;
-            ny /= n;
-            nz /= n;
-            let len = (nx * nx + ny * ny + nz * nz).sqrt().max(1e-6);
-            nx /= len;
-            ny /= len;
-            nz /= len;
-            let enc = |v: f32| ((v * 0.5 + 0.5).clamp(0.0, 1.0) * 255.0).round() as u8;
-            [enc(nx), enc(ny), enc(nz), 255]
-        }
-    }
-}
-
-fn generate_mipmaps(
-    mut data: Vec<u8>,
-    base_width: u32,
-    base_height: u32,
-    mode: MipmapMode,
-) -> (Vec<u8>, u32) {
-    let mut mip_level_count = 1u32;
-    let mut current_width = base_width as usize;
-    let mut current_height = base_height as usize;
-    let mut prev_offset = 0usize;
-
-    while current_width > 1 || current_height > 1 {
-        let next_width = current_width.max(2) / 2;
-        let next_height = current_height.max(2) / 2;
-        let next_offset = data.len();
-
-        data.resize(next_offset + next_width * next_height * 4, 0);
-
-        let (prev_all, next_level) = data.split_at_mut(next_offset);
-        let prev_level = &prev_all[prev_offset..];
-
-        next_level
-            .par_chunks_mut(next_width * 4)
-            .enumerate()
-            .for_each(|(y, row)| {
-                for x in 0..next_width {
-                    let sx = x * 2;
-                    let sy = y * 2;
-
-                    let mut pixels = [[0u8; 4]; 4];
-                    let mut count = 0usize;
-
-                    for dy in 0..2usize {
-                        if sy + dy >= current_height {
-                            continue;
-                        }
-                        for dx in 0..2usize {
-                            if sx + dx >= current_width {
-                                continue;
-                            }
-                            let src_idx = ((sy + dy) * current_width + (sx + dx)) * 4;
-                            pixels[count] = [
-                                prev_level[src_idx],
-                                prev_level[src_idx + 1],
-                                prev_level[src_idx + 2],
-                                prev_level[src_idx + 3],
-                            ];
-                            count += 1;
-                        }
-                    }
-
-                    let avg = average_block(&pixels[..count], mode);
-                    let dst = x * 4;
-                    row[dst..dst + 4].copy_from_slice(&avg);
-                }
-            });
-
-        prev_offset = next_offset;
-        current_width = next_width;
-        current_height = next_height;
-        mip_level_count += 1;
-    }
-
-    (data, mip_level_count)
 }
 
 #[cfg(test)]

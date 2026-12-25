@@ -40,7 +40,7 @@
 //! Enabled via the `egui` Cargo feature.
 
 use bevy_egui::egui;
-use symbios_texture::for_each_texture_field;
+use symbios_texture::{for_each_texture_field, for_each_unlisted_texture_field};
 
 // ---------------------------------------------------------------------------
 // Declarative macro for config editors
@@ -235,6 +235,26 @@ macro_rules! impl_config_editor {
 // ---------------------------------------------------------------------------
 
 for_each_texture_field!(impl_config_editor);
+for_each_unlisted_texture_field!(impl_config_editor);
+
+/// Renders the editor for whichever [`Unlisted`] kind `cfg` is, as
+/// [`texture_config_editor`] does for the listed ones.
+///
+/// [`Unlisted`]: symbios_texture::unlisted::Unlisted
+pub fn unlisted_config_editor(
+    ui: &mut egui::Ui,
+    cfg: &mut symbios_texture::unlisted::Unlisted,
+    id: egui::Id,
+) -> (bool, bool) {
+    use symbios_texture::unlisted::Unlisted;
+    match cfg {
+        Unlisted::Foliage(c) => foliage_config_editor(ui, c, id),
+        Unlisted::Panel(c) => panel_config_editor(ui, c, id),
+        Unlisted::Facade(c) => facade_config_editor(ui, c, id),
+        // A kind this crate has not heard of yet has no controls here.
+        _ => (false, false),
+    }
+}
 
 /// Renders the editor for whichever generator `cfg` currently wraps.
 ///
@@ -635,6 +655,20 @@ mod tests {
                     "{name}'s panel is missing the weathering control {label:?};                      drew {drawn:?}"
                 );
             }
+        }
+    }
+
+    #[test]
+    fn every_unlisted_kind_has_an_editor() {
+        for mut kind in symbios_texture::unlisted::Unlisted::all_defaults() {
+            let name = kind.label();
+            let drawn = drawn_text(|ui| {
+                super::unlisted_config_editor(ui, &mut kind, egui::Id::new(name));
+            });
+            assert!(
+                drawn.iter().any(|t| t == "Normal Strength"),
+                "{name} has no controls: {drawn:?}"
+            );
         }
     }
 }

@@ -1,6 +1,6 @@
 [package]
 name = "bevy_symbios_texture"
-version = "0.14.0"
+version = "0.14.1"
 edition = "2024"
 authors = ["Janus"]
 description = "Algorithmic texture generator for Bevy."
@@ -23,7 +23,7 @@ default = []
 egui = ["dep:bevy_egui"]
 
 [dependencies]
-symbios-texture = "0.8"
+symbios-texture = "0.8.2"
 # Only the Bevy parts this crate touches (symbios-overlands #1576). Cargo
 # features are additive, so one library asking for bevy's `default` hands every
 # consumer the whole engine back; a dependent app gets what it asks for.

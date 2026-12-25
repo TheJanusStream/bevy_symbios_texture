@@ -114,6 +114,7 @@ fn drain_manual_task(
         if let Some(mut mat) = materials.get_mut(&manual.0) {
             mat.base_color_texture = Some(ready.0.albedo.clone());
             mat.normal_map_texture = Some(ready.0.normal.clone());
+            mat.flip_normal_map_y = true;
             mat.metallic_roughness_texture = Some(ready.0.roughness.clone());
         }
         commands.entity(entity).despawn();

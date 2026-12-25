@@ -484,6 +484,11 @@ pub fn apply_emissive_map(material: &mut StandardMaterial, emissive: Option<Hand
 /// goes through [`apply_emissive_map`], which also moves the emissive *factor*
 /// so a generated glow map is actually visible.
 ///
+/// It also sets `flip_normal_map_y`. A generated normal map's green runs down
+/// the picture, with V; the bitangent of Bevy's own tangents runs up it, since
+/// `Mesh::generate_tangents` negates the handedness mikktspace gives. Without
+/// the flag every bump is lit from below: a dent, for a light overhead (#107).
+///
 /// Public for the same reason [`apply_emissive_map`] is: a consumer that bakes
 /// off this crate's own pool receives finished pixels and writes the slots
 /// itself, and "assign three handles, then call `apply_emissive_map`" is
@@ -492,6 +497,7 @@ pub fn apply_emissive_map(material: &mut StandardMaterial, emissive: Option<Hand
 pub fn apply_generated_handles(material: &mut StandardMaterial, handles: &GeneratedHandles) {
     material.base_color_texture = Some(handles.albedo.clone());
     material.normal_map_texture = Some(handles.normal.clone());
+    material.flip_normal_map_y = true;
     material.metallic_roughness_texture = Some(handles.roughness.clone());
     apply_emissive_map(material, handles.emissive.clone());
 }
@@ -1117,6 +1123,51 @@ mod tests {
             ..bark.clone()
         };
         assert_eq!(tinted.cache_key(256, 128), bark.cache_key(256, 128));
+    }
+
+    /// A generated relief is lit from the side the light is on (#107): an
+    /// upright picture on an upright square, a surface in it that rises toward
+    /// the bottom edge, and the normal the shader would light by, worked out as
+    /// Bevy's `apply_normal_mapping` does. It has to lean up.
+    #[test]
+    fn a_generated_relief_is_lit_from_the_side_the_light_is_on() {
+        use crate::normal::{BoundaryMode, height_to_normal};
+        use bevy::mesh::{Mesh, VertexAttributeValues};
+        use bevy::prelude::{Rectangle, Vec3, Vec4};
+        let side = 8usize;
+        let rising: Vec<f64> = (0..side * side)
+            .map(|texel| (texel / side) as f64 / side as f64)
+            .collect();
+        let edge = side as u32;
+        let relief = height_to_normal(&rising, edge, edge, 256.0, BoundaryMode::Clamp);
+        let middle = (side / 2 * side + side / 2) * 4;
+        let part = |channel: usize| f32::from(relief[middle + channel]) / 127.5 - 1.0;
+
+        let mut square = Mesh::from(Rectangle::new(1.0, 1.0));
+        square.generate_tangents().expect("a square has tangents");
+        let Some(VertexAttributeValues::Float32x4(tangents)) =
+            square.attribute(Mesh::ATTRIBUTE_TANGENT)
+        else {
+            panic!("no tangents");
+        };
+        let along = Vec4::from_array(tangents[0]);
+        let across = along.w * Vec3::Z.cross(along.truncate());
+
+        let handles = GeneratedHandles {
+            albedo: dummy_image_handle(),
+            normal: dummy_image_handle(),
+            roughness: dummy_image_handle(),
+            emissive: None,
+        };
+        let mut material = StandardMaterial::default();
+        apply_generated_handles(&mut material, &handles);
+        let green = if material.flip_normal_map_y {
+            -part(1)
+        } else {
+            part(1)
+        };
+        let lit = part(0) * along.truncate() + green * across + part(2) * Vec3::Z;
+        assert!(lit.y > 0.3, "lit by {lit}");
     }
 
     /// `apply_generated_handles` writes all four slots, and the emissive
